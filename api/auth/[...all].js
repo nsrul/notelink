@@ -85910,6 +85910,26 @@ function refuseStoreAppId(store, options) {
     throw new Error(`${store}(): appId is not an option: the store keeps its own app id. To keep an alpha.59 app's id, import its data with \`jazz-alpha59-alpha60-import import --app-id\`.`);
   }
 }
+function remote(options) {
+  const appId = options.appId;
+  if (typeof appId !== "string" || !appId.trim()) {
+    throw new Error("remote(): appId must name the app the core serves (it is empty)");
+  }
+  let backendCredential;
+  if ("backendCredential" in options) {
+    backendCredential = options.backendCredential;
+  } else {
+    const secret = options.secret;
+    if (secret === void 0 && "adminSecret" in options) {
+      throw new Error("remote(): `adminSecret` and `backendSecret` were replaced by one `secret`, the app's admin secret");
+    }
+    if (typeof secret !== "string" || !secret.trim()) {
+      throw new Error("remote(): secret must be the app's admin secret (it is empty)");
+    }
+    backendCredential = () => secret;
+  }
+  return { kind: "remote", url: options.url.replace(/\/+$/, ""), appId, backendCredential };
+}
 function vercel2(options = {}) {
   refuseVercelAppId(options);
   const { local, ...rest } = options;
@@ -91696,10 +91716,17 @@ function openNotesBackend(store) {
   return { jazz, auth };
 }
 var opened;
+function coreElsewhere() {
+  const url = process.env.JAZZ_CORE_URL?.trim();
+  const appId = process.env.JAZZ_CORE_APP_ID?.trim();
+  const secret = process.env.JAZZ_CORE_SECRET?.trim();
+  if (!url || !appId || !secret) return null;
+  return remote({ url, appId, secret });
+}
 function notesBackend() {
   if (!opened) {
     const maxDriveBytes = process.env.VERCEL_ENV === "preview" ? 1024 ** 3 : 10 * 1024 ** 3;
-    opened = openNotesBackend(vercel2({ maxDriveBytes }));
+    opened = openNotesBackend(coreElsewhere() ?? vercel2({ maxDriveBytes }));
   }
   return opened;
 }

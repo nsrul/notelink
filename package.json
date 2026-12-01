@@ -11,7 +11,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:mirror": "node --experimental-strip-types scripts/mirror-smoke.ts",
     "start": "node --experimental-strip-types server/serve.ts",
+    "start:prod-local": "npm run build && node --experimental-strip-types scripts/mirror.ts",
     "preview": "vite preview --host 127.0.0.1 --port 8870 --strictPort"
   },
   "dependencies": {
