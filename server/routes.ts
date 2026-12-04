@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { handleAnara } from "./anara/http.ts";
 import { jazzClientConfig } from "./jazz-public.ts";
 
 /** Better Auth, the sign-in flag, and Jazz under `/jazz`. Anything else falls
@@ -22,6 +23,10 @@ export function handleNotesRequest(
   }
   if (path.startsWith("/api/auth")) {
     void input.auth(req, res);
+    return;
+  }
+  if (path.startsWith("/api/anara")) {
+    void handleAnara(req, res);
     return;
   }
   input.jazz(req, res, next);
