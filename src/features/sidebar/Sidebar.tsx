@@ -1,3 +1,5 @@
+import { AnaraImport } from "../anara/AnaraImport";
+import { AnaraSync, AnaraSyncHost } from "../anara/AnaraSync";
 import { BackupControls } from "../../components/BackupControls";
 import {
   ArrowUpNarrowWide,
@@ -752,7 +754,7 @@ export function Sidebar() {
   const menuTrashable = menuPage ? canTrashPage(menuPage.id) : false;
 
   return (
-    <>
+    <AnaraSyncHost>
       {railed ? (
         <nav className="rail" aria-label="Notes navigation">
           <div className="rail__group">
@@ -911,6 +913,9 @@ export function Sidebar() {
         <MenuList label="Appearance" autoFocus>
           <BackupControls />
           <MenuDivider />
+          <AnaraSync />
+          <AnaraImport onImported={() => setSettingsOpen(false)} />
+          <MenuDivider />
           <div className="menu__section-title">Appearance</div>
           {THEMES.map((value) => ({ value, ...THEME_CHOICES[value] })).map(({ value, label, icon: Icon }) => (
             <MenuItem
@@ -945,6 +950,6 @@ export function Sidebar() {
           />
         </MenuList>
       </Popover>
-    </>
+    </AnaraSyncHost>
   );
 }
