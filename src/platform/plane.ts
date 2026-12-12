@@ -1,5 +1,5 @@
 import { emptyPlane, type PlaneRecords, type RecordRef, type RecordValue, type RecordWrite } from './records';
-import { changed, committed, database, mergePatch, onChange, readRecords, requested } from './storage';
+import { changed, committed, database, markLocalWrite, mergePatch, onChange, readRecords, requested } from './storage';
 
 /** One personal notebook, persisted locally; changes in other tabs reload it. */
 export class Plane {
@@ -50,6 +50,10 @@ export class Plane {
   get(ref: RecordRef): RecordValue | undefined { return this.current[ref.collection].get(ref.id); }
   write(write: RecordWrite): Promise<void> {
     if (this.closed) return Promise.reject(new Error('Notebook is closed.'));
+    // Tells a sync that is reading the notebook right now that this write is
+    // on its way: without it a download decided from the old bytes could land
+    // on top of these, losing what was just typed.
+    markLocalWrite();
     const token = Symbol();
     this.pending.push({ token, write: structuredClone(write) });
     this.project();

@@ -1,7 +1,7 @@
 import { createAccountManager, createDb, exportLocalFirstSecret, ReadTier, type AccountStore, type Db, type DurabilityTier, type JsonValue } from "jazz-tools";
 import { app } from "../jazz/schema";
 import { planSync, type LocalFact, type RemoteFact } from "./jazz-plan";
-import { commitLocalEdits, onChange, readFiles, readRecords, type StoredFile, type StoredRecord } from "./storage";
+import { commitLocalEdits, localRevision, onChange, readFiles, readRecords, type StoredFile, type StoredRecord } from "./storage";
 
 const CLOCK_KEY = "open-notes-jazz-clocks";
 
@@ -114,7 +114,9 @@ export async function openNotebookSync(options: JazzSyncOptions): Promise<Notebo
   return bindSync({ db, secret, clocks, persistClocks, durability });
 }
 
-function bindSync(input: {
+/** Exported for the race test: a sync bound to a given client, without the
+ *  account and database setup `openNotebookSync` does. */
+export function bindSync(input: {
   db: Db;
   secret: string;
   clocks: Map<string, number>;
@@ -160,6 +162,7 @@ function bindSync(input: {
   }
 
   async function reconcile(): Promise<void> {
+    const startedAt = localRevision();
     const now = Date.now();
     const [records, files] = await Promise.all([readRecords(), readFiles()]);
     const localPayloads = new Map<string, string>();
@@ -188,6 +191,14 @@ function bindSync(input: {
       db.all(app.notes_records, readTier),
       db.all(app.notes_files, readTier),
     ]);
+    /* The notebook changed while the server's rows were read — a keystroke
+       stored, a block made. Planning from the copy read before it would decide
+       against words the window no longer holds, and a download would land on
+       top of what was typed. Read again and plan from that. */
+    if (localRevision() !== startedAt) {
+      rerun = true;
+      return;
+    }
     const remoteRows = [...recordRows.map(row => recordLive(row)), ...fileRows.map(row => fileLive(row))];
     const remoteByKey = new Map(remoteRows.map(row => [row.key, row]));
     const remote: RemoteFact[] = remoteRows.map(row => ({
@@ -223,6 +234,12 @@ function bindSync(input: {
       }
     }
 
+    // Building a file upload's bytes can yield too; look once more before
+    // anything is written, so no download lands on words typed meanwhile.
+    if (localRevision() !== startedAt) {
+      rerun = true;
+      return;
+    }
     applying = true;
     try {
       await commitLocalEdits({ recordPuts, recordDeletes, filePuts, fileDeletes });

@@ -46,8 +46,15 @@ export function committed(transaction: IDBTransaction): Promise<void> {
 export type StoredRecord = { scope: string; collection: string; id: string; value: Record<string, unknown> };
 const events = new EventTarget();
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('open-notes-changes');
-channel?.addEventListener('message', () => events.dispatchEvent(new Event('change')));
-export function changed(): void { events.dispatchEvent(new Event('change')); channel?.postMessage('change'); }
+let revision = 0;
+/** Rises whenever a write is made or a landed write is announced, so a reader
+ *  can tell that what it read may already be out of date. */
+export function localRevision(): number { return revision; }
+/** A write queued but not necessarily stored yet — enough for a sync that is
+ *  about to overwrite what it read to know it must look again. */
+export function markLocalWrite(): void { revision += 1; }
+channel?.addEventListener('message', () => { revision += 1; events.dispatchEvent(new Event('change')); });
+export function changed(): void { revision += 1; events.dispatchEvent(new Event('change')); channel?.postMessage('change'); }
 export function onChange(listener: () => void): () => void {
   events.addEventListener('change', listener);
   return () => events.removeEventListener('change', listener);
